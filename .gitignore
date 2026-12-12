@@ -1,0 +1,43 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.p8
+*.key
+credentials.json
+credentials.yml
+credentials.yaml
+
+# Python and tooling
+.venv/
+__pycache__/
+.pytest_cache/
+pytest-cache-files-*/
+*.py[cod]
+.coverage
+htmlcov/
+
+# Raw and intermediate data
+data/raw/*
+!data/raw/.gitkeep
+work/
+*.duckdb
+*.duckdb.wal
+
+# Generated model and tabular artifacts
+*.pkl
+*.joblib
+outputs/*
+!outputs/.gitkeep
+!outputs/km_overall.png
+!outputs/km_by_spend_tier.png
+!outputs/phase6_discrete_time_calibration.png
+!outputs/phase7_shap_global_summary.png
+!outputs/phase7_shap_individual_customer.png
+
+# Editor and operating-system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
