@@ -1,13 +1,16 @@
 # Customer Retention & Governed CLV Modeling
 
-An end-to-end customer analytics project that turns two years of raw e-commerce transactions into retention insights, churn-risk rankings, rigorously back-tested survival models, and a governed Snowflake delivery layer.
+An end-to-end customer analytics project that turns two years of e-commerce transactions into an interactive customer segmentation dashboard, retention analysis, chronologically tested survival models, and a governed Snowflake delivery pipeline.
 
-The most important result is not just a model score: the project demonstrates when **not** to approve a model. Both survival candidates discriminated well, but their probability calibration was not reliable enough for financial customer-lifetime-value decisions. The final 90- and 180-day scores are therefore explicitly retained as `RESEARCH_ONLY`, while unsupported 365-day probabilities and financial CLV fields remain null.
+The discrete-time model ranked customers well (test C-index **0.797**) but estimated **49.0%** 90-day inactivity against **56.2%** observed. The 90- and 180-day scores are restricted to `RESEARCH_ONLY`. The score artifact leaves 365-day probability, expected lifetime, and financial CLV blank.
+
+[Run the RFM dashboard locally](#run-the-dashboard) · [Review model results](#validation-results) · [See the pipeline architecture](#architecture)
 
 ## Project highlights
 
 - Audited **1,067,371** Online Retail II transaction rows covering December 2009 to December 2011.
 - Built a **97,976-row customer-month panel** for **5,852 customers** without leaking future information.
+- Built an RFM dashboard with **19 monthly snapshots** and five customer segments. The last complete snapshot covers **5,824 customers**.
 - Defined churn as **90 days of inactivity**, with 60- and 120-day sensitivity analyses.
 - Used chronological train/validation/test splits and historical landmark back-tests—never random splitting.
 - Compared a transparent rule-based benchmark, Kaplan–Meier estimates, Cox proportional hazards, and a discrete-time logistic hazard model.
@@ -38,8 +41,10 @@ Online Retail II workbook (2 sheets, 1.07M rows)
        schema | counts | duplicates | returns
                          |
                          v
-              Customer-month panel
-     RFM | tenure | trends | geography | seasonality
+              Customer-month panel ---------> RFM rules + monthly aggregates
+     RFM | tenure | trends | geography                     |
+                         |                                 v
+                         |                       Local dashboard + latest CSV
                          |
                          v
           Chronological landmark datasets
@@ -95,14 +100,14 @@ All model development is chronological. Landmark rows are split before person-pe
 
 ## Validation results
 
-| Model | Test C-index | 90-day Brier | 180-day Brier | Test IBS | Probability/CLV status |
+| Model | Test C-index | 90-day IPCW Brier | 180-day IPCW Brier | Test IBS | Probability/CLV status |
 |---|---:|---:|---:|---:|---|
-| Rule baseline | ~0.596 | Matched comparison | Matched comparison | 0.1913 | Benchmark only |
-| Cox, raw | ~0.795 | Evaluated | Evaluated | Evaluated | Rejected for CLV |
-| Cox, calibrated | ~0.795 | Evaluated | Evaluated | Evaluated | Rejected for CLV |
-| Discrete-time hazard | ~0.797 | 0.2021 | 0.1435 | **0.1285** | Research ranking only |
+| Rule baseline | 0.596 | 0.2414 | 0.1842 | 0.1913 | Benchmark only |
+| Cox, raw | 0.795 | **0.1888** | 0.1498 | 0.1361 | Rejected for CLV |
+| Cox, calibrated on validation | 0.795 | 0.1944 | 0.1451 | 0.1388 | Rejected for CLV |
+| Discrete-time hazard | **0.797** | 0.2021 | **0.1435** | **0.1285** | Research ranking only |
 
-Customer-level bootstrap 95% intervals were used to keep repeated landmarks from the same customer together. The approximate C-index intervals were **0.786–0.804 for Cox** and **0.787–0.806 for discrete time**.
+The final model comparison uses matched rows within each horizon. The 90-day test covers the May and June cutoffs, and the 180-day test covers May only. Compare Brier scores down a column because the evaluated populations and event prevalence differ across horizons. The reported integrated Brier score (IBS) is a row-weighted summary over days 1–190 for May and days 2–160 for June. The customer-clustered 95% C-index intervals from the final comparison were **0.785–0.804 for Cox** and **0.787–0.806 for discrete time**.
 
 The discrete-time model still underpredicted inactivity:
 
@@ -158,7 +163,7 @@ Phase 8 provides a rerunnable connector-based delivery package:
 - Both uploads use temporary staging tables and idempotent `MERGE` operations.
 - Automated acceptance queries validate exact row counts, key uniqueness, probability ranges, JSON validity, governance flags, required nulls, and second-run idempotency.
 
-Credentials are read only from environment variables and are never stored in this repository. The code and local contracts are included; remote execution depends on a separately configured Snowflake account.
+The repository includes the delivery code and local validation contracts. Remote acceptance remains unverified. See the [Snowflake execution guide](PHASE8_EXECUTION.md) for configuration, rerun instructions, and acceptance criteria.
 
 ## Repository structure
 
@@ -167,10 +172,13 @@ Credentials are read only from environment variables and are never stored in thi
 |-- 01_data_quality_and_panel.py       # Phase entry points
 |-- ...
 |-- 08_snowflake_delivery.py
+|-- rfm_dashboard.py                   # Build the local dashboard and latest assignments
 |-- src/                               # Reusable phase implementations
-|-- tests/                             # Data, model, governance, and SQL tests
+|   |-- rfm.py                          # DuckDB features, segment rules, and aggregates
+|   `-- rfm_dashboard.html              # Standalone dashboard template
+|-- tests/                             # Data, model, governance, SQL, and dashboard tests
 |-- sql/                               # Snowflake DDL and acceptance queries
-|-- outputs/                           # Selected portfolio figures only
+|-- outputs/                           # Tracked figures and locally generated artifacts
 |-- data/raw/.gitkeep                  # Raw workbook is intentionally excluded
 |-- PHASE8_EXECUTION.md                # Snowflake run instructions/status
 |-- PHASE8_HANDOVER.md                 # Delivery handover
@@ -190,19 +198,60 @@ python -m venv .venv
 python -m pip install -r requirements.txt
 ```
 
-Place the UCI Online Retail II workbook at:
+Download the UCI Online Retail II workbook using the [data setup instructions](data/README.md). Place the extracted workbook at:
 
 ```text
 data/raw/online_retail_II.xlsx
 ```
 
-Then execute the numbered phase scripts in order. Run the complete test suite with:
+For the dashboard alone, follow [Run the dashboard](#run-the-dashboard). For the full analytical workflow, execute the numbered phase scripts through Phase 7 in order. Run the complete test suite with:
 
 ```powershell
 python -m pytest -q
 ```
 
-For Snowflake delivery, copy `.env.example` to a local `.env` or provide the seven variables through your secret manager, then run `python 08_snowflake_delivery.py`. Never commit populated credential values.
+Phase 8 is a separate Snowflake step. Export the seven variables listed in `.env.example` into the current process environment using the [execution guide](PHASE8_EXECUTION.md), then run `python 08_snowflake_delivery.py`.
+
+## RFM segmentation dashboard
+
+The dashboard answers two questions about observed activity: **How is the customer base distributed across segments at each month-end, and what purchasing patterns characterize those segments?** It reads the Phase 1 customer-month panel directly and runs independently of model training, model scores, and Snowflake credentials.
+
+### Run the dashboard
+
+After installing the project dependencies and placing the workbook, run these commands from the repository root in PowerShell. If `outputs/customer_month_panel.parquet` already exists, you can skip the first command.
+
+```powershell
+python 01_data_quality_and_panel.py
+python rfm_dashboard.py
+Start-Process outputs/rfm_dashboard.html
+```
+
+Opening `outputs/rfm_dashboard.html` from your file browser also works. The HTML embeds monthly aggregates and runs offline. The build also creates `outputs/rfm_latest_customer_segments.csv`, with one row per customer at the latest complete snapshot and their segment, recency, order count, and signed spend. Both generated files are local outputs excluded by Git.
+
+### What you can explore
+
+- **Snapshot month** changes the customer mix, the summary metrics, and the profile table. You can also click a bar in the monthly trend to select that snapshot.
+- **Segment** filters the summary metrics, profile table, and historical counts. The customer mix still shows all five groups so you can see the selected segment in context.
+- **Customer mix and spending** show the number and share of customers in the selected snapshot, plus signed net spend for that month. The profile table separately shows median customer recency, six-month order count, and six-month net spend.
+
+The dashboard covers **May 2010 through November 2011**. The initial five months provide history for the first six-month window. The partially observed final month is excluded. A customer enters the panel with their first observed valid purchase and remains in subsequent snapshots, including during inactive months. For newly observed customers, the six-month features reflect the history available in the panel.
+
+### How the segments work
+
+**Recency** is the calendar-month difference between the snapshot and the last valid purchase. A purchase in the snapshot month gives a recency of zero. **Frequency** is the sum of monthly distinct valid order counts across the six calendar months ending at the snapshot. **Monetary value** is signed net spend in GBP over the same period. Returns and cancellations affect monetary value and do not reset purchase recency.
+
+The rules below run in order. Thresholds are fixed descriptive choices, and each customer has one segment per snapshot.
+
+| Segment | Assignment rule | Customers in November 2011 |
+|---|---|---:|
+| Hibernating | Last valid purchase was at least six calendar months ago | 2,359 |
+| At risk | Last valid purchase was three to five calendar months ago | 620 |
+| Champions | Last valid purchase was zero to two months ago, with at least three orders and £500 net spend over six months | 1,125 |
+| Loyal | Last valid purchase was zero to two months ago, with at least two orders over six months and no match to Champions | 710 |
+| New or occasional | Last valid purchase was zero to two months ago, with one order over six months | 1,010 |
+| **Total** | | **5,824** |
+
+For example, the median Champion had **four** valid orders and **£1,541** in net spend over the trailing six months at the November 2011 snapshot. The At risk label describes time since purchase. It carries no calibrated probability and has no role in the frozen model or financial CLV decisions.
 
 ## What this project demonstrates
 

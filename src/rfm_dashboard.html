@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Customer segments | Online Retail II</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --page: #f5f6f0;
+      --surface: #fff;
+      --ink: #17251f;
+      --muted: #4e6157;
+      --accent: #205c46;
+      --soft: #e5efe8;
+      --edge: #d8e1d9;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--page); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+    main { width: min(1192px, 100%); margin: auto; padding: 42px clamp(18px, 4vw, 54px) 48px; }
+    h1, h2, p { margin: 0; }
+    h1 { font: 600 clamp(2.4rem, 6vw, 4.1rem)/1.05 Georgia, serif; letter-spacing: -.045em; }
+    h2 { font-size: 1.16rem; letter-spacing: -.02em; }
+    header p, .subtle { color: var(--muted); }
+    header { display: flex; justify-content: space-between; align-items: end; flex-wrap: wrap; gap: 24px; padding-bottom: 22px; border-bottom: 1px solid var(--edge); }
+    header p { margin-top: 10px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 12px; }
+    label { display: grid; gap: 4px; color: var(--muted); font-size: .82rem; font-weight: 650; }
+    select, button { font: inherit; color: inherit; }
+    select { min-height: 44px; border: 1px solid var(--edge); border-radius: 7px; background: var(--surface); padding: 7px 12px; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+    .kpis > div, section { border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); padding: 18px; }
+    dt, .subtle, caption { font-size: .88rem; color: var(--muted); }
+    dd { margin: 3px 0 0; font-size: clamp(1.3rem, 3.2vw, 2rem); font-weight: 650; overflow-wrap: anywhere; }
+    .kpis, table, .mix, .axis { font-variant-numeric: tabular-nums; }
+    .charts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 12px; margin-bottom: 12px; }
+    .mix { list-style: none; margin: 12px 0 0; padding: 0; }
+    .mix button { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(32px, 1fr) 52px; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 5px 6px; border: 0; border-radius: 5px; background: transparent; text-align: left; cursor: pointer; font-size: .88rem; }
+    .mix button:hover, .mix button[aria-pressed="true"] { background: var(--soft); }
+    .mix button[aria-pressed="true"] { font-weight: 700; }
+    .track { height: 8px; border-radius: 5px; background: #edf1ed; }
+    .fill { display: block; width: var(--share); height: 100%; border-radius: inherit; background: var(--accent); }
+    .count { text-align: right; }
+    .trend-chart { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px; margin-top: 16px; }
+    .axis { display: flex; flex-direction: column; justify-content: space-between; font-size: .74rem; color: var(--muted); }
+    .trend { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: end; gap: clamp(2px, .55vw, 6px); height: 144px; border-bottom: 1px solid var(--edge); background: repeating-linear-gradient(to top, transparent 0 calc(50% - 1px), #e8eee9 calc(50% - 1px) 50%); }
+    .trend button { position: relative; width: 100%; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; cursor: pointer; }
+    .trend button span { position: absolute; bottom: 0; inset-inline: 0; height: max(2px, var(--height)); border-radius: 3px 3px 0 0; background: #87a899; }
+    .trend button:hover span, .trend button[aria-pressed="true"] span { background: var(--accent); }
+    .trend button[aria-pressed="true"] { border-bottom: 3px solid var(--ink); }
+    .dates { grid-column: 2; display: flex; justify-content: space-between; margin-top: -4px; }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 580px; }
+    caption { caption-side: bottom; text-align: left; padding-top: 8px; }
+    th, td { text-align: right; padding: 9px 8px; border-bottom: 1px solid var(--edge); }
+    thead th { font-size: .82rem; color: var(--muted); }
+    th:first-child { text-align: left; }
+    details { margin-top: 16px; font-size: .89rem; color: var(--muted); }
+    summary { cursor: pointer; width: fit-content; font-weight: 650; }
+    details p { margin-top: 8px; }
+    details li { margin-top: 4px; }
+    @media (max-width: 760px) { .charts { grid-template-columns: 1fr; } }
+    @media (max-width: 480px) { .kpis { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <h1>Customer segments</h1>
+        <p>Online Retail II · Recency, frequency and net spend</p>
+      </div>
+      <div class="controls">
+        <label for="month">Snapshot month<select id="month"></select></label>
+        <label for="segment">Segment<select id="segment"></select></label>
+      </div>
+    </header>
+    <noscript>Enable JavaScript to use the dashboard filters.</noscript>
+    <dl class="kpis" aria-live="polite">
+      <div><dt>Customers</dt><dd id="customers"></dd></div>
+      <div><dt>Share of all customers</dt><dd id="share"></dd></div>
+      <div><dt>Net spend in snapshot month</dt><dd id="net-spend"></dd></div>
+    </dl>
+    <div class="charts">
+      <section aria-labelledby="mix-title">
+        <h2 id="mix-title">Customer mix</h2>
+        <p class="subtle">Choose a segment to see its profile.</p>
+        <ul class="mix" id="mix"></ul>
+      </section>
+      <section aria-labelledby="trend-title">
+        <h2 id="trend-title">Customers by month</h2>
+        <p class="subtle" id="trend-selection"></p>
+        <div class="trend-chart">
+          <div class="axis" aria-hidden="true"><span id="scale-top"></span><span>0</span></div>
+          <div class="trend" id="trend" role="group" aria-label="Customer counts by month"></div>
+          <div class="dates subtle" id="dates" aria-hidden="true"></div>
+        </div>
+      </section>
+    </div>
+    <section aria-labelledby="profile-title">
+      <h2 id="profile-title">Segment profile</h2>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Segment</th><th scope="col">Customers</th><th scope="col">Median recency</th><th scope="col">Median orders (6 mo.)</th><th scope="col">Median net spend (6 mo.)</th></tr>
+          </thead>
+          <tbody id="profile"></tbody>
+          <caption>Recency counts calendar months since the last valid purchase. Returns and cancellations affect net spend.</caption>
+        </table>
+      </div>
+      <details>
+        <summary>How segments are assigned</summary>
+        <p>Rules run in the order shown. Recent means the current month or the preceding two calendar months. Each snapshot uses customer history through that month only.</p>
+        <ol id="rules"></ol>
+      </details>
+    </section>
+  </main>
+  <script type="application/json" id="rfm-data">{{DATA}}</script>
+  <script>
+    "use strict";
+    const el = id => document.getElementById(id);
+    const {months, segments, profiles} = JSON.parse(el("rfm-data").textContent);
+    const number = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1 });
+    const rate = new Intl.NumberFormat("en-GB", { style: "percent", maximumFractionDigits: 1 });
+    const money = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
+    const monthFormat = new Intl.DateTimeFormat("en-GB", { month: "short", year: "numeric", timeZone: "UTC" });
+    const monthLabel = date => monthFormat.format(new Date(date));
+    const monthControl = el("month");
+    const segmentControl = el("segment");
+    const segmentNames = ["All segments", ...segments.map(segment => segment.name)];
+    const byMonth = new Map(months.map(month => [month, new Map()]));
+    for (const row of profiles) byMonth.get(row.month_end).set(row.segment, row);
+
+    function appendText(parent, tag, text) {
+      const node = document.createElement(tag);
+      node.textContent = text;
+      parent.append(node);
+      return node;
+    }
+
+    function selectOption(control, value, label) {
+      appendText(control, "option", label).value = value;
+    }
+
+    function rowsAt(month) {
+      const rows = byMonth.get(month);
+      return segments.map(({name}) => rows.get(name) ?? { segment: name, customers: 0, monthly_net_spend: 0 });
+    }
+
+    function sum(rows, field) {
+      return rows.reduce((total, row) => total + row[field], 0);
+    }
+
+    function filtered(rows) {
+      return segmentControl.value === "All segments" ? rows : rows.filter(row => row.segment === segmentControl.value);
+    }
+
+    function renderMix(rows, total) {
+      const mix = el("mix");
+      mix.replaceChildren();
+      for (const row of rows) {
+        const button = appendText(appendText(mix, "li", ""), "button", "");
+        button.type = "button";
+        button.dataset.segment = row.segment;
+        button.setAttribute("aria-pressed", String(row.segment === segmentControl.value));
+        appendText(button, "span", row.segment);
+        const track = appendText(button, "span", "");
+        track.className = "track";
+        track.setAttribute("aria-hidden", "true");
+        const fill = appendText(track, "span", "");
+        fill.className = "fill";
+        fill.style.setProperty("--share", `${total ? 100 * row.customers / total : 0}%`);
+        appendText(button, "span", number.format(row.customers)).className = "count";
+      }
+    }
+
+    function renderTrend() {
+      const trend = el("trend");
+      const counts = months.map(month => sum(filtered(rowsAt(month)), "customers"));
+      const max = Math.max(1, ...counts);
+      el("scale-top").textContent = number.format(max);
+      const index = months.indexOf(monthControl.value);
+      el("trend-selection").textContent = `${segmentControl.value} · ${monthLabel(monthControl.value)}: ${number.format(counts[index])}`;
+      trend.replaceChildren();
+      months.forEach((month, monthIndex) => {
+        const button = appendText(trend, "button", "");
+        button.type = "button";
+        button.dataset.month = month;
+        button.title = `${monthLabel(month)}: ${number.format(counts[monthIndex])} customers`;
+        button.setAttribute("aria-label", button.title);
+        button.setAttribute("aria-pressed", String(month === monthControl.value));
+        appendText(button, "span", "").style.setProperty("--height", `${100 * counts[monthIndex] / max}%`);
+      });
+    }
+
+    function renderProfile(rows) {
+      const profile = el("profile");
+      profile.replaceChildren();
+      for (const row of rows) {
+        const tr = appendText(profile, "tr", "");
+        appendText(tr, "th", row.segment).scope = "row";
+        appendText(tr, "td", number.format(row.customers));
+        appendText(tr, "td", row.customers ? `${number.format(row.median_recency)} mo.` : "—");
+        appendText(tr, "td", row.customers ? number.format(row.median_orders) : "—");
+        appendText(tr, "td", row.customers ? money.format(row.median_spend) : "—");
+      }
+    }
+
+    function render() {
+      const rows = rowsAt(monthControl.value);
+      const selectedRows = filtered(rows);
+      const total = sum(rows, "customers");
+      const customers = sum(selectedRows, "customers");
+      el("customers").textContent = number.format(customers);
+      el("share").textContent = rate.format(total ? customers / total : 0);
+      el("net-spend").textContent = money.format(sum(selectedRows, "monthly_net_spend"));
+      renderMix(rows, total);
+      renderTrend();
+      renderProfile(selectedRows);
+    }
+
+    for (const month of months) selectOption(monthControl, month, monthLabel(month));
+    for (const segment of segmentNames) selectOption(segmentControl, segment, segment);
+    for (const segment of segments) appendText(el("rules"), "li", `${segment.name} · ${segment.rule}`);
+    appendText(el("dates"), "span", monthLabel(months[0]));
+    if (months.length > 1) appendText(el("dates"), "span", monthLabel(months.at(-1)));
+    monthControl.value = months.at(-1);
+
+    monthControl.addEventListener("change", render);
+    segmentControl.addEventListener("change", render);
+    el("mix").addEventListener("click", event => {
+      const button = event.target.closest("button[data-segment]");
+      if (!button) return;
+      const segment = button.dataset.segment;
+      segmentControl.value = segmentControl.value === segment ? "All segments" : segment;
+      render();
+      el("mix").querySelectorAll("button")[segmentNames.indexOf(segment) - 1].focus();
+    });
+    el("trend").addEventListener("click", event => {
+      const button = event.target.closest("button[data-month]");
+      if (!button) return;
+      monthControl.value = button.dataset.month;
+      render();
+      el("trend").querySelectorAll("button")[months.indexOf(monthControl.value)].focus();
+    });
+    render();
+  </script>
+</body>
+</html>
